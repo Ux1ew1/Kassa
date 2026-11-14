@@ -149,3 +149,19 @@ button:focus-visible, [role="button"]:focus-visible { outline: 2px solid var(--c
   .management-header { gap: 12px; margin-bottom: 16px; }
   .admin-container { padding-top: max(12px, env(safe-area-inset-top)); }
 }
+
+/* Keep the catalogue usable above the browser toolbar on landscape phones. */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 500px) {
+  .container > h1 { display: none; }
+  .container .top { padding: 2px 8px; gap: 6px; }
+  .container .checks { padding-block: 0; }
+  .container .search-container { padding: 4px 8px; }
+  .container .search-input { height: 44px; padding-block: 8px; }
+  .container .categories { padding: 0 8px 4px; gap: 6px; }
+  .container .category-button { padding: 6px 10px; font-size: 13px; box-shadow: none; }
+  .container .cashier-workspace > .menu { padding: 4px 8px 12px; gap: 6px; }
+  .container .menu > .item { padding: 8px; gap: 6px; font-size: 14px; }
+  .container .cashier-cart { padding: 6px; }
+  .container .cashier-cart__title { font-size: 14px; margin-bottom: 6px; }
+  .container .bottom { margin: 4px; gap: 4px; --bottom-padding-x: 4px; --bottom-padding-y: 4px; --bottom-text-size: 12px; }
+}
