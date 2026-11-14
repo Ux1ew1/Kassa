@@ -7,21 +7,6 @@ import { searchMenu } from "../utils/search";
 import "./Menu.css";
 
 /**
- * Normalizes a category label to a supported slug.
- * @param {string} value - Raw category value.
- * @returns {string} Normalized slug.
- */
-const normalizeCategory = (value) => {
-  const v = (value || "").toString().trim().toLowerCase();
-  if (["all", "все"].includes(v)) return "все";
-  if (["drink", "drinks", "напитки"].includes(v)) return "напитки";
-  if (["food", "еда"].includes(v)) return "еда";
-  if (["alcohol", "alcoholic", "алкоголь"].includes(v)) return "алкоголь";
-  if (["other", "misc", "остальное", "другое"].includes(v)) return "остальное";
-  return "остальное";
-};
-
-/**
  * Renders menu items list.
  * @param {Object} props - Component props.
  * @param {Array} props.menuItems - Menu items.
@@ -73,13 +58,9 @@ function Menu({
       }
     });
 
-    // Р¤РёР»СЊС‚СЂСѓРµРј РїРѕ РєР°С‚РµРіРѕСЂРёРё Рё РїРѕРёСЃРєСѓ
-    const categoryItems = orderedVisibleItems.filter((item) => {
-      const itemCategory = normalizeCategory(item.category);
-      const matchesCategory =
-        !activeCategory || itemCategory === activeCategory;
-      return matchesCategory;
-    });
+    const categoryItems = activeCategory && !searchQuery?.trim()
+      ? orderedVisibleItems.filter(item => item.category === activeCategory)
+      : orderedVisibleItems;
     return searchMenu(categoryItems, searchQuery, { predictive: predictiveSearch });
   }, [menuItems, activeOrder, searchQuery, activeCategory, predictiveSearch]);
 

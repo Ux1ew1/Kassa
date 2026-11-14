@@ -1,6 +1,7 @@
 /**
  * @file API utilities for interacting with the backend.
  */
+import { DEFAULT_CATEGORIES } from "../../shared/menu-categories.js";
 
 const API_BASE = "/api";
 
@@ -45,6 +46,7 @@ function normalizeActiveMenuPayload(payload) {
   return {
     items,
     activeOrder,
+    categories: activeMenu?.categories || payload?.categories || DEFAULT_CATEGORIES,
     activeMenu,
     activeMenuId: payload?.activeMenuId || activeMenu?.id || "main",
     menus: Array.isArray(payload?.menus) ? payload.menus : [],
@@ -115,7 +117,7 @@ export async function updateMenu(menuId, data) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
-  return normalizeActiveMenuPayload(payload);
+  return { ...normalizeActiveMenuPayload(payload), updatedMenu: payload.updatedMenu };
 }
 
 export async function deleteMenu(menuId) {

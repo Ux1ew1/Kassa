@@ -17,6 +17,7 @@ import { fetchMenu } from '../utils/api'
 export function useMenu() {
   const [menuItems, setMenuItems] = useState([])
   const [activeOrder, setActiveOrder] = useState([])
+  const [categories, setCategories] = useState([])
   const [activeMenuId, setActiveMenuId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -38,14 +39,15 @@ export function useMenu() {
     if (initial) setLoading(true)
     setError(null)
     try {
-      const { items, activeOrder: order, activeMenuId: menuId } = await fetchMenu()
+      const { items, activeOrder: order, activeMenuId: menuId, categories: menuCategories } = await fetchMenu()
       setMenuItems(items.map(item => ({ ...item, menuId: String(menuId) })))
       setActiveOrder(order)
+      setCategories(menuCategories)
       setActiveMenuId(menuId)
     } catch (err) {
       console.error('?????? ???????? ????:', err)
       setError(err.message)
-      if (initial) { setMenuItems([]); setActiveOrder([]) }
+      if (initial) { setMenuItems([]); setActiveOrder([]); setCategories([]) }
     } finally {
       setLoading(false)
     }
@@ -55,6 +57,7 @@ export function useMenu() {
     menuItems,
     activeMenuId,
     activeOrder,
+    categories,
     loading,
     error,
     reloadMenu: loadMenu,

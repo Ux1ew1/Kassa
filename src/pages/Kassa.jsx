@@ -17,48 +17,11 @@ import ChangeModal from "../components/ChangeModal";
 import "./Kassa.css";
 
 /**
- * Base set of categories displayed on the page.
- * @type {string[]}
- */
-
-const BASE_CATEGORIES = ["напитки", "еда", "алкоголь", "остальное"];
-
-/**
- * Normalizes a category label to a supported slug.
- * @param {string} value - Raw category value.
- * @returns {string} Normalized category slug.
- */
-const normalizeCategory = (value) => {
-  const v = (value || "").toString().trim().toLowerCase();
-  if (["all", "все"].includes(v)) return "все";
-  if (["drink", "drinks", "напитки"].includes(v)) return "напитки";
-  if (["food", "еда"].includes(v)) return "еда";
-  if (["alcohol", "alcoholic", "алкоголь"].includes(v)) return "алкоголь";
-  if (["other", "misc", "остальное", "другое"].includes(v)) return "остальное";
-  return "остальное";
-};
-
-/**
- * Returns a display label for a category slug.
- * @param {string} slug - Category slug.
- * @returns {string} Display label.
- */
-const categoryLabel = (slug) => {
-  const map = {
-    напитки: "Напитки",
-    еда: "Еда",
-    алкоголь: "Алкоголь",
-    остальное: "Остальное",
-  };
-  return map[slug] || slug;
-};
-
-/**
  * Cashier page component.
  * @returns {JSX.Element} Kassa page layout.
  */
 function Kassa() {
-  const { menuItems: catalogItems, activeMenuId, activeOrder, loading } = useMenu();
+  const { menuItems: catalogItems, categories, activeMenuId, activeOrder, loading } = useMenu();
   const { state: accounting, error: accountingError } = useAccounting();
   const menuItems = useMemo(() => {
     const inventory = accounting?.menus.find(menu => menu.id === String(activeMenuId));
@@ -101,24 +64,20 @@ function Kassa() {
     movedInTop: false,
   });
 
-  const categories = useMemo(() => {
-    const detected = Array.from(
-      new Set(menuItems.map((item) => normalizeCategory(item.category))),
-    );
-
-    return [
-      ...BASE_CATEGORIES,
-      ...detected.filter(
-        (cat) => cat && cat !== "все" && !BASE_CATEGORIES.includes(cat),
-      ),
-    ];
-  }, [menuItems]);
+  const visibleCategories = useMemo(() => {
+    const usedIds = new Set(catalogItems.filter(item => item.show).map(item => item.category));
+    return categories.filter(({ id }) => usedIds.has(id));
+  }, [categories, catalogItems]);
 
   useEffect(() => {
-    if (activeCategory && !categories.includes(activeCategory)) {
+    setActiveCategory("");
+  }, [activeMenuId]);
+
+  useEffect(() => {
+    if (activeCategory && !visibleCategories.some(({ id }) => id === activeCategory)) {
       setActiveCategory("");
     }
-  }, [categories, activeCategory]);
+  }, [visibleCategories, activeCategory]);
 
   const isAnyMenuOpen =
     isCoffeeMenuOpen ||
@@ -174,6 +133,10 @@ function Kassa() {
       const zoneLeft = width * 0.15;
       const zoneRight = width * 0.85;
       const target = event.target;
+      if (target instanceof Element && target.closest(".categories")) {
+        swipeStateRef.current.active = false;
+        return;
+      }
       const startInTop =
         target instanceof Element && Boolean(target.closest(".top"));
       swipeStateRef.current = {
@@ -354,22 +317,24 @@ function Kassa() {
         <SearchBar value={searchQuery} onSearch={handleSearch} />
         {(accountingError || saleError) && <div className="cashier-notice" role="alert">{saleError || `Учёт недоступен: ${accountingError}. Завершение чека требует связи с сервером.`}</div>}
         {activeCheck?.pendingSale && !completing && <div className="cashier-notice" role="status">Результат продажи не подтверждён. Повторите завершение этого чека; до ответа сервера его состав защищён от изменений.</div>}
-        <div className="categories">
-          {categories.map((category) => (
+        {visibleCategories.length > 0 && <div className="categories" role="group" aria-label="Категории товаров">
+          {[{ id: "", name: "Все" }, ...visibleCategories].map(({ id, name }) => (
             <button
-              key={category}
+              key={id}
               type="button"
+              aria-pressed={!searchQuery.trim() && activeCategory === id}
               className={`category-button${
-                activeCategory === category ? " category-button--active" : ""
+                !searchQuery.trim() && activeCategory === id ? " category-button--active" : ""
               }`}
-              onClick={() =>
-                setActiveCategory((prev) => (prev === category ? "" : category))
-              }
+              onClick={() => {
+                setActiveCategory(id);
+                setSearchQuery("");
+              }}
             >
-              {categoryLabel(category)}
+              {name}
             </button>
           ))}
-        </div>
+        </div>}
 
         {loading ? (
           <div className="menu">

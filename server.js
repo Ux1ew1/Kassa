@@ -7,9 +7,11 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 import qrcode from "qrcode-terminal";
 import { createAccounting } from "./accounting/store.js";
 import { accountingApi } from "./accounting/api.js";
+import { DEFAULT_CATEGORIES, OTHER_CATEGORY_ID, resolveCategoryId } from "./shared/menu-categories.js";
 
 const HOST = process.env.HOST || "0.0.0.0";
 const PORT = Number(process.env.PORT) || 3000;
@@ -177,15 +179,32 @@ const readJsonFile = async (filePath, fallback = null) => {
   }
 };
 
-const normalizeCategory = (value) => {
-  const v = (value || "").toString().trim().toLowerCase();
-  if (["drink", "drinks", "напитки"].includes(v)) return "напитки";
-  if (["food", "еда"].includes(v)) return "еда";
-  if (["alcohol", "alcoholic", "алкоголь"].includes(v)) return "алкоголь";
-  return "остальное";
+const defaultCategoryIds = new Set(DEFAULT_CATEGORIES.map(({ id }) => id));
+const normalizeCategory = (value) => resolveCategoryId(value, defaultCategoryIds) || OTHER_CATEGORY_ID;
+
+const validateCategories = (categories) => {
+  if (!Array.isArray(categories)) return null;
+
+  const ids = new Set();
+  const names = new Set(["все"]);
+  const normalized = [];
+  for (const category of categories) {
+    const id = category?.id;
+    const name = typeof category?.name === "string" ? category.name.trim() : "";
+    const nameKey = name.toLowerCase();
+    if (typeof id !== "string" || !/^[\p{L}\p{N}_-]{1,100}$/u.test(id) ||
+        !name || name.length > 60 || ids.has(id) || names.has(nameKey)) {
+      return null;
+    }
+    ids.add(id);
+    names.add(nameKey);
+    normalized.push({ id, name });
+  }
+
+  return ids.has(OTHER_CATEGORY_ID) ? normalized : null;
 };
 
-const normalizeMenuItems = (items) => {
+const normalizeMenuItems = (items, categoryIds = defaultCategoryIds) => {
   if (!Array.isArray(items)) return [];
 
   return items
@@ -205,7 +224,7 @@ const normalizeMenuItems = (items) => {
       name: item.name.trim(),
       price: item.price,
       show: item.show !== false,
-      category: normalizeCategory(item.category),
+      category: resolveCategoryId(item.category, categoryIds) || OTHER_CATEGORY_ID,
     }));
 };
 
@@ -235,7 +254,9 @@ const ensureActiveOrderConsistency = (items, activeOrder) => {
 
 const normalizeSingleMenu = (menu, index = 0) => {
   const fallbackId = index === 0 ? "main" : createId("menu");
-  const items = normalizeMenuItems(menu?.items || menu?.menu || []);
+  const categories = validateCategories(menu?.categories) || DEFAULT_CATEGORIES;
+  const categoryIds = new Set(categories.map(({ id }) => id));
+  const items = normalizeMenuItems(menu?.items || menu?.menu || [], categoryIds);
   return {
     id: typeof menu?.id === "string" && menu.id.trim() ? menu.id : fallbackId,
     name:
@@ -244,6 +265,7 @@ const normalizeSingleMenu = (menu, index = 0) => {
         : index === 0
           ? "Основное меню"
           : `Меню ${index + 1}`,
+    categories,
     items,
     activeOrder: ensureActiveOrderConsistency(items, menu?.activeOrder || []),
     createdAt: menu?.createdAt || new Date().toISOString(),
@@ -278,6 +300,7 @@ const normalizeMenuStore = (data) => {
     {
       id: "main",
       name: "Основное меню",
+      categories: data?.categories,
       items: Array.isArray(data) ? data : data?.items || data?.menu || [],
       activeOrder: data?.activeOrder || [],
     },
@@ -298,13 +321,20 @@ const readMenuStore = async () => {
 
 const writeMenuStore = async (store) => {
   const normalized = normalizeMenuStore(store);
-  await writeJsonFile(menuFile, normalized);
+  const tempFile = `${menuFile}.${randomUUID()}.tmp`;
+  try {
+    await writeJsonFile(tempFile, normalized);
+    await fs.promises.rename(tempFile, menuFile);
+  } finally {
+    await fs.promises.unlink(tempFile).catch(() => {});
+  }
   return normalized;
 };
 
 const menuSummary = (menu) => ({
   id: menu.id,
   name: menu.name,
+  categories: menu.categories,
   itemCount: menu.items.length,
   createdAt: menu.createdAt,
   updatedAt: menu.updatedAt,
@@ -316,6 +346,7 @@ const publicMenuStorePayload = (store) => {
     menus: store.menus.map(menuSummary),
     activeMenuId: activeMenu.id,
     activeMenu,
+    categories: activeMenu.categories,
     menu: activeMenu.items,
     items: activeMenu.items,
     activeOrder: activeMenu.activeOrder,
@@ -405,14 +436,47 @@ const handleUpdateNamedMenu = async (req, res, id) => {
       return sendJson(res, 404, { message: "Меню не найдено" });
     }
 
-    const nextItems = Array.isArray(payload?.items)
+    let categories = menu.categories;
+    if (payload && Object.hasOwn(payload, "categories")) {
+      if (Object.hasOwn(payload, "previousCategories") &&
+          JSON.stringify(validateCategories(payload.previousCategories)) !== JSON.stringify(categories)) {
+        return sendJson(res, 409, { message: "Категории уже изменились. Обновите страницу и повторите действие." });
+      }
+      categories = validateCategories(payload.categories);
+      if (!categories) {
+        return sendJson(res, 400, { message: "Укажите уникальные названия и идентификаторы категорий и сохраните категорию «Остальное»." });
+      }
+    }
+    const categoryIds = new Set(categories.map(({ id }) => id));
+    let nextItems = Array.isArray(payload?.items)
       ? payload.items
       : Array.isArray(payload?.menu)
         ? payload.menu
         : menu.items;
-    const normalizedItems = normalizeMenuItems(nextItems);
+    if (payload && Object.hasOwn(payload, "categoryAssignments")) {
+      const assignments = payload.categoryAssignments;
+      if (!Array.isArray(assignments)) {
+        return sendJson(res, 400, { message: "Укажите товары и их категории." });
+      }
+      const itemIds = new Set(nextItems.map(item => item?.id));
+      const categoriesByItem = new Map();
+      for (const assignment of assignments) {
+        if (!itemIds.has(assignment?.itemId) || !categoryIds.has(assignment?.categoryId)) {
+          return sendJson(res, 409, { message: "Список товаров или категорий изменился. Обновите страницу и повторите действие." });
+        }
+        categoriesByItem.set(assignment.itemId, assignment.categoryId);
+      }
+      nextItems = nextItems.map(item => categoriesByItem.has(item?.id)
+        ? { ...item, category: categoriesByItem.get(item.id) }
+        : item);
+    }
+    if (nextItems.some(item => item?.category != null && !resolveCategoryId(item.category, categoryIds))) {
+      return sendJson(res, 400, { message: "Выберите существующую категорию для каждого товара, в том числе при удалении категории." });
+    }
+    const normalizedItems = normalizeMenuItems(nextItems, categoryIds);
     const nextMenu = {
       ...menu,
+      categories,
       name:
         typeof payload?.name === "string" && payload.name.trim()
           ? payload.name.trim()
@@ -432,6 +496,7 @@ const handleUpdateNamedMenu = async (req, res, id) => {
 
     sendJson(res, 200, {
       message: "Меню обновлено",
+      updatedMenu: findMenu(nextStore, id),
       ...publicMenuStorePayload(nextStore),
     });
   } catch (error) {
@@ -917,8 +982,12 @@ const handlePreparedProduct = async (req, res, menuId) => {
     const inventory = (await accounting.state()).menus.find(menu => menu.id === menuId);
     if (payload.initialQuantity > 0 && !inventory?.enabled) return sendJson(res, 409, { message: 'Сначала включите количественный учёт для этого меню, затем сохраните товар с остатком.' });
     const existing = menu.items.find(item => String(item.id) === payload.id);
+    const categoryIds = new Set(menu.categories.map(({ id }) => id));
+    if (!existing && payload.category != null && !resolveCategoryId(payload.category, categoryIds)) {
+      return sendJson(res, 400, { message: "Выберите существующую категорию для товара." });
+    }
     const item = normalizeMenuItems([{ id: payload.id, name: payload.name, price: payload.price, category: payload.category, show: payload.show,
-      preparedQuantity: payload.initialQuantity }])[0];
+      preparedQuantity: payload.initialQuantity }], categoryIds)[0];
     if (existing && (existing.name !== item.name || existing.price !== item.price || existing.preparedQuantity !== item.preparedQuantity)) {
       return sendJson(res, 409, { message: 'Товар с этим идентификатором уже сохранён с другими данными. Обновите список.' });
     }

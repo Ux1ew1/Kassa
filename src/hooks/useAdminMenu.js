@@ -103,8 +103,8 @@ export function useAdminMenu() {
     setMenus(payload.menus || []);
     setActiveMenuId(payload.activeMenuId || null);
     setSelectedMenuId(selectedMenuId);
-    setMenu(newMenu);
-    setActiveOrder(consistentOrder);
+    setMenu(payload.updatedMenu.items);
+    setActiveOrder(payload.updatedMenu.activeOrder);
   };
 
   const addItem = async (itemData) => {
@@ -139,9 +139,9 @@ export function useAdminMenu() {
     newMenu[itemIndex] = updatedItem;
 
     let newOrder = [...activeOrder];
-    if (updatedItem.show) {
-      newOrder = [...newOrder.filter((itemId) => itemId !== id), id];
-    } else {
+    if (updatedItem.show && !newOrder.includes(id)) {
+      newOrder = [...newOrder, id];
+    } else if (!updatedItem.show) {
       newOrder = newOrder.filter((itemId) => itemId !== id);
     }
 
@@ -180,6 +180,18 @@ export function useAdminMenu() {
   const renameSelectedMenu = async (name) => {
     if (!selectedMenuId) return;
     await persistChanges(menu, activeOrder, { name });
+  };
+
+  const saveCategories = async (changes) => {
+    if (!selectedMenuId) throw new Error("Меню не выбрано");
+    const payload = await updateMenu(selectedMenuId, {
+      ...changes,
+      ...(changes.categories ? { previousCategories: selectedMenu.categories } : {}),
+    });
+    setMenus(payload.menus);
+    setActiveMenuId(payload.activeMenuId);
+    setMenu(payload.updatedMenu.items);
+    setActiveOrder(payload.updatedMenu.activeOrder);
   };
 
   const importPhotoAsMenu = async (imageData, options = {}) => {
@@ -228,6 +240,7 @@ export function useAdminMenu() {
     removeSelectedMenu,
     activateSelectedMenu,
     renameSelectedMenu,
+    saveCategories,
     importPhotoAsMenu,
     createMenuFromImportPreview,
     selectMenu,

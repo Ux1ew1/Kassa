@@ -2,28 +2,8 @@
  * Modal for creating or editing a menu item.
  */
 import { useState, useEffect, useRef } from "react";
+import { DEFAULT_CATEGORIES, OTHER_CATEGORY_ID } from "../../shared/menu-categories.js";
 import "./ItemModal.css";
-
-/**
- * Allowed menu categories.
- * @type {string[]}
- */
-const CATEGORY_OPTIONS = ["Напитки", "Еда", "Алкоголь", "Остальное"];
-
-/**
- * Normalizes a category label to a supported slug.
- * @param {string} value - Raw category value.
- * @returns {string} Normalized slug.
- */
-const normalizeCategory = (value) => {
-  const v = (value || "").toString().trim().toLowerCase();
-  if (["all", "все"].includes(v)) return "все";
-  if (["drink", "drinks", "напитки"].includes(v)) return "напитки";
-  if (["food", "еда"].includes(v)) return "еда";
-  if (["alcohol", "alcoholic", "алкоголь"].includes(v)) return "алкоголь";
-  if (["other", "misc", "остальное", "другое"].includes(v)) return "остальное";
-  return "остальное";
-};
 
 /**
  * Renders a modal form for a menu item.
@@ -35,7 +15,7 @@ const normalizeCategory = (value) => {
  * @param {Function} props.onClose - Close handler.
  * @returns {JSX.Element|null} Modal or null.
  */
-function ItemModal({ isOpen, mode, item, onSave, onClose, withQuantity = false, saving = false, saveError = '' }) {
+function ItemModal({ isOpen, mode, item, categories = DEFAULT_CATEGORIES, onSave, onClose, withQuantity = false, saving = false, saveError = '' }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState("напитки");
@@ -62,22 +42,24 @@ function ItemModal({ isOpen, mode, item, onSave, onClose, withQuantity = false, 
     return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', keyboard); if (previous?.isConnected) previous.focus(); };
   }, [isOpen]);
 
+  const defaultCategory = categories.some(({ id }) => id === "напитки") ? "напитки" : OTHER_CATEGORY_ID;
+
   useEffect(() => {
     if (isOpen) {
       setInitialQuantity('0');
       if (mode === "edit" && item) {
         setName(item.name || "");
         setPrice(item.price?.toString() || "");
-        setCategory(normalizeCategory(item.category));
+        setCategory(item.category || OTHER_CATEGORY_ID);
         setShow(item.show !== undefined ? item.show : true);
       } else {
         setName("");
         setPrice("");
-        setCategory("напитки");
+        setCategory(defaultCategory);
         setShow(true);
       }
     }
-  }, [isOpen, mode, item]);
+  }, [isOpen, mode, item, defaultCategory]);
 
   /**
    * Validates and submits form data.
@@ -87,7 +69,6 @@ function ItemModal({ isOpen, mode, item, onSave, onClose, withQuantity = false, 
   const handleSubmit = (e) => {
     e.preventDefault();
     const priceNum = parseFloat(price);
-    const normalizedCategory = normalizeCategory(category);
     if (saving) return;
     if (withQuantity && (!Number.isSafeInteger(Number(initialQuantity)) || Number(initialQuantity) < 0 || initialQuantity.trim() === '')) {
       alert('Введите целое неотрицательное количество'); return;
@@ -101,7 +82,7 @@ function ItemModal({ isOpen, mode, item, onSave, onClose, withQuantity = false, 
       name: name.trim(),
       price: priceNum,
       show,
-      category: normalizedCategory,
+      category,
       ...(withQuantity ? { initialQuantity: Number(initialQuantity) } : {}),
     });
   };
@@ -148,9 +129,9 @@ function ItemModal({ isOpen, mode, item, onSave, onClose, withQuantity = false, 
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
-            {CATEGORY_OPTIONS.map((option) => (
-              <option key={option} value={normalizeCategory(option)}>
-                {option}
+            {categories.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
               </option>
             ))}
           </select>

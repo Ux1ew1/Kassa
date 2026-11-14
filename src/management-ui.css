@@ -185,3 +185,33 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-container *, .admin-container *::before, .admin-container *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Category controls share one compact row on touch screens. */
+.admin-container .admin-categories__list { list-style: none; margin: 0; padding: 0; }
+.admin-container .admin-categories__list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--color-divider); }
+.admin-container .admin-categories__list small { display: block; margin-top: 4px; color: var(--management-muted); }
+.admin-container .admin-categories__list .admin-menu-switcher__actions { display: grid; grid-template-columns: 44px 44px minmax(0, 1fr) auto; gap: 6px; }
+.admin-container .admin-categories__list .admin-action-button { width: auto; min-width: 0; min-height: 44px; padding: 8px; font-size: 13px; }
+.admin-container .admin-categories__content { display: grid; gap: 12px; }
+.admin-container .admin-category-form { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--color-divider); border-radius: 8px; }
+.admin-container .admin-category-bulk { position: static; margin-block: 12px; }
+.admin-container .admin-item__select { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.admin-container .admin-item__select input { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; }
+.admin-container .admin-categories { margin-bottom: 20px; }
+.admin-container .admin-categories strong { overflow-wrap: anywhere; }
+
+.admin-container .admin-action-button--accent {
+  background: var(--color-button-bg-hover);
+  color: var(--color-button-text);
+  border-color: var(--color-button-bg-hover);
+}
+.admin-container .admin-action-button--accent:hover:not(:disabled) {
+  background: var(--color-button-bg-hover);
+  color: var(--color-button-text);
+}
+[data-theme="dark"] .admin-container .admin-action-button--accent,
+[data-theme="dark"] .admin-container .admin-action-button--accent:hover:not(:disabled) {
+  background: #495057;
+  border-color: #868e96;
+  color: #f6fafd;
+}

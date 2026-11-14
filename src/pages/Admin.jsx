@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAdminMenu } from "../hooks/useAdminMenu";
 import AdminMenuList from "../components/AdminMenuList";
+import AdminCategories from "../components/AdminCategories";
 import ItemModal from "../components/ItemModal";
 import ManagementHeader from "../components/ManagementHeader";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -25,6 +26,7 @@ function Admin() {
     addMenu,
     removeSelectedMenu,
     renameSelectedMenu,
+    saveCategories,
     selectMenu,
   } = useAdminMenu();
   const [searchQuery, setSearchQuery] = useState("");
@@ -35,10 +37,17 @@ function Admin() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [confirmation, setConfirmation] = useState(null);
+  const [selectedItems, setSelectedItems] = useState(new Set());
+  const [destination, setDestination] = useState("");
 
   useEffect(() => {
     setMenuName(selectedMenu?.name || "");
   }, [selectedMenu?.name]);
+
+  useEffect(() => {
+    setSelectedItems(new Set());
+    setDestination("");
+  }, [selectedMenuId]);
 
   const [searchPrediction] = useSearchPrediction();
   const filteredMenu = searchMenu(menu, searchQuery, { predictive: searchPrediction });
@@ -77,7 +86,10 @@ function Admin() {
   const handleDelete = async (id) => {
     setMessage('');
     const item = menu.find(item => item.id === id);
-    setConfirmation({ title: 'Удалить позицию?', text: `«${item?.name || 'Товар'}» будет удалён из меню. Сохранённые отчёты останутся без изменений.`, run: () => deleteItem(id) });
+    setConfirmation({ title: 'Удалить позицию?', text: `«${item?.name || 'Товар'}» будет удалён из меню. Сохранённые отчёты останутся без изменений.`, run: async () => {
+      await deleteItem(id);
+      setSelectedItems(previous => new Set([...previous].filter(selectedId => selectedId !== id)));
+    } });
   };
 
   const handleToggle = async (id) => {
@@ -115,6 +127,42 @@ function Admin() {
     } finally { setBusy(false); }
   };
 
+  const handleCategorySave = async (changes, successMessage) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      await saveCategories(changes);
+      if (changes.categories && !changes.categories.some(category => category.id === destination)) {
+        setDestination("");
+      }
+      setMessage(successMessage);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBulkMove = async (event) => {
+    event.preventDefault();
+    const categoryAssignments = menu
+      .filter(item => selectedItems.has(item.id) && item.category !== destination)
+      .map(item => ({ itemId: item.id, categoryId: destination }));
+    if (!destination || !categoryAssignments.length) return;
+    try {
+      await handleCategorySave({ categoryAssignments }, `Перенесено товаров: ${categoryAssignments.length}.`);
+      setSelectedItems(new Set());
+      setDestination("");
+    } catch (error) {
+      setMessage(`Ошибка: ${error.message}`);
+    }
+  };
+
+  const toggleSelection = (id) => setSelectedItems(previous => {
+    const next = new Set(previous);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+
   return (
     <div className="admin-container">
       <ManagementHeader title="Админ-панель" />
@@ -131,7 +179,17 @@ function Admin() {
                 id="menu-select"
                 className="admin-input admin-menu-select"
                 value={selectedMenuId || ""}
-                onChange={(event) => selectMenu(event.target.value)}
+                onChange={async (event) => {
+                  setBusy(true);
+                  setMessage("");
+                  try {
+                    await selectMenu(event.target.value);
+                  } catch (error) {
+                    setMessage(`Ошибка: ${error.message}`);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
                 disabled={loading || menus.length === 0}
               >
                 {menus.map((item) => (
@@ -175,6 +233,14 @@ function Admin() {
           </details>
         </section>
 
+        {selectedMenu?.categories && <AdminCategories
+          key={selectedMenuId}
+          categories={selectedMenu.categories}
+          items={menu}
+          onSave={handleCategorySave}
+          busy={busy}
+        />}
+
         <div className="management-section-heading"><div><h2>Позиции меню</h2><p>{searchQuery ? `Найдено: ${filteredMenu.length} из ${menu.length}` : `Всего: ${menu.length} · В продаже: ${menu.filter(item => item.show).length}`}</p></div></div>
         <div className="admin-controls">
           <div className="admin-search">
@@ -203,6 +269,21 @@ function Admin() {
           </button>
         </div>
 
+        {selectedItems.size > 0 && <form className="admin-category-form admin-category-bulk" onSubmit={handleBulkMove}>
+          <div role="status">Выбрано товаров: {selectedItems.size}</div>
+          <label className="admin-field">
+            <span className="admin-field__label">Перенести выбранные товары в</span>
+            <select className="admin-input" value={destination} onChange={event => setDestination(event.target.value)}>
+              <option value="">Выберите категорию</option>
+              {selectedMenu?.categories?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          <div className="admin-menu-switcher__actions">
+            <button type="submit" className="admin-action-button admin-action-button--accent" disabled={!destination || !menu.some(item => selectedItems.has(item.id) && item.category !== destination)}>Перенести</button>
+            <button type="button" className="admin-action-button" onClick={() => { setSelectedItems(new Set()); setDestination(""); }}>Снять выбор</button>
+          </div>
+        </form>}
+
         {loading ? (
           <div className="admin-menu">
             <div className="admin-placeholder">Загрузка меню...</div>
@@ -210,6 +291,9 @@ function Admin() {
         ) : (
           <AdminMenuList
             items={filteredMenu}
+            categories={selectedMenu?.categories}
+            selectedItems={selectedItems}
+            onSelect={toggleSelection}
             emptyMessage={searchQuery ? 'Ничего не найдено. Попробуйте другое название или очистите поиск.' : undefined}
             onToggle={handleToggle}
             onEdit={handleEdit}
@@ -223,6 +307,7 @@ function Admin() {
         isOpen={modalOpen}
         mode={modalMode}
         item={editingItem}
+        categories={selectedMenu?.categories}
         saving={busy}
         saveError={message.startsWith('Ошибка:') ? message : ''}
         onSave={handleSave}
