@@ -159,3 +159,149 @@
     transition: none;
   }
 }
+
+.bottom[data-glass-host]::before { content: none; }
+
+.bottom[data-glass-host] {
+  --glass-tint: var(--color-panel-strong);
+  --bottom-bg: color-mix(in srgb, var(--glass-tint) var(--glass-card-tint), transparent);
+  --bottom-backdrop-blur: var(--glass-card-blur);
+  overflow: visible;
+  border: 1px solid rgb(255 255 255 / 28%);
+}
+
+/* GlassCard's shadow slot, scoped to this bar in place of Tailwind utilities. */
+.bottom[data-glass-host] > span[aria-hidden] {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.bottom[data-glass-host] :is(.price, .amount) {
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 15 38 / 95%), 0 0 6px rgb(0 15 38 / 60%);
+  overflow-wrap: anywhere;
+}
+
+.bottom button.price {
+  flex: 0 1 auto;
+  box-shadow: none;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--bottom-text-size);
+  font-weight: var(--bottom-text-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.bottom button.price::after {
+  content: "";
+  display: inline-block;
+  margin-left: 6px;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(-45deg);
+  vertical-align: middle;
+}
+
+.bottom button.price[aria-expanded="true"]::after { transform: rotate(135deg); }
+
+.bottom button.price:focus-visible, .glass-debug button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.glass-debug {
+  position: fixed;
+  z-index: 40;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(395px, calc(100% - 24px));
+  max-height: calc(100dvh - 130px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px;
+  border: 1px solid var(--color-divider);
+  border-radius: 20px;
+  background: var(--color-input-bg);
+  color: var(--color-text-primary);
+  box-shadow: 0 10px 40px rgb(0 16 42 / 25%);
+  font-size: 14px;
+}
+
+.glass-debug header, .glass-debug footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.glass-debug [role="status"] {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.glass-debug label {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr) 4em;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.glass-debug input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--color-text-primary);
+}
+
+.glass-debug label span { text-align: right; }
+.glass-debug button {
+  background: var(--color-chip-bg, var(--color-panel));
+  color: var(--color-text-primary);
+  box-shadow: none;
+  border-radius: 12px;
+  font-size: 14px;
+  width: auto;
+}
+.glass-debug footer button { flex: 1; }
+
+.glass-debug .glass-debug-toggle {
+  display: flex;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.glass-debug-toggle input {
+  width: 40px;
+  height: 24px;
+  appearance: none;
+  border-radius: 20px;
+  background: #707884;
+  padding: 3px;
+  cursor: pointer;
+}
+.glass-debug-toggle input::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+}
+.glass-debug-toggle input:checked { background: #1666bb; }
+.glass-debug-toggle input:checked::before { transform: translateX(16px); }

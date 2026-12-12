@@ -355,6 +355,7 @@ function Kassa() {
 
         </div>
         <BottomBar
+          lite={lowPerformanceMode}
           activeCheck={activeCheck}
           onComplete={completeCheck}
           onAmount={handleAmount}
