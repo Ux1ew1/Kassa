@@ -15,23 +15,6 @@
   --bottom-backdrop-blur: calc(var(--glass-blur) - 12px);
   --bottom-backdrop-saturate: var(--glass-saturate);
   --bottom-backdrop-contrast: var(--glass-contrast);
-  --bottom-noise-opacity: var(--glass-noise-opacity);
-  --bottom-noise-grad-1: radial-gradient(
-    120% 90% at 30% 12%,
-    var(--glass-highlight),
-    transparent 55%
-  );
-  --bottom-noise-grad-2: radial-gradient(
-    120% 90% at 75% 88%,
-    var(--glass-shadow-tint),
-    transparent 60%
-  );
-  --bottom-noise-grad-3: linear-gradient(
-    135deg,
-    var(--glass-linear-1),
-    var(--glass-linear-2)
-  );
-  --bottom-noise-layer: var(--glass-noise-url);
   --bottom-action-bg: var(--color-button-alt-bg);
   --bottom-action-text: var(--color-button-alt-text);
   --bottom-action-padding: 8px;
@@ -76,17 +59,26 @@
     background-color 0.25s ease;
 }
 
-.bottom::before {
-  content: "";
+.bottom[data-glass-host] {
+  --glass-tint: var(--color-panel-strong);
+  --bottom-bg: color-mix(in srgb, var(--glass-tint) var(--glass-card-tint), transparent);
+  --bottom-backdrop-blur: var(--glass-card-blur);
+  overflow: visible;
+  border: 1px solid rgb(255 255 255 / 28%);
+}
+
+/* GlassCard's shadow slot, scoped to this bar in place of Tailwind utilities. */
+.bottom[data-glass-host] > span[aria-hidden] {
   position: absolute;
   inset: 0;
-  pointer-events: none;
   border-radius: inherit;
-  background-image:
-    var(--bottom-noise-grad-1), var(--bottom-noise-grad-2),
-    var(--bottom-noise-grad-3), var(--bottom-noise-layer);
-  opacity: var(--bottom-noise-opacity);
-  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.bottom[data-glass-host] :is(.price, .amount) {
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 15 38 / 95%), 0 0 6px rgb(0 15 38 / 60%);
+  overflow-wrap: anywhere;
 }
 
 .done-button {
@@ -118,21 +110,93 @@
   --bottom-bg: var(--color-panel-strong);
 }
 
-.container--lite .bottom::before {
-  --bottom-noise-opacity: 0;
+.bottom button.price {
+  flex-shrink: 1;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--bottom-text-size);
+  font-weight: var(--bottom-text-weight);
+  font-variant-numeric: tabular-nums;
 }
 
-.bottom--stuck {
-  --bottom-margin-x: 0;
-  --bottom-radius: 0;
+.bottom button.price::after {
+  content: "";
+  display: inline-block;
+  margin-left: 6px;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(-45deg);
+  vertical-align: middle;
 }
 
-.bottom-sentinel {
-  height: 1px;
-  margin-top: 0px;
-  opacity: 0;
-  pointer-events: none;
+.bottom button.price[aria-expanded="true"]::after { transform: rotate(135deg); }
+
+.glass-debug {
+  position: fixed;
+  z-index: var(--z-sticky-nav);
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(395px, calc(100% - 24px));
+  max-height: calc(100dvh - 130px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px;
+  border: 1px solid var(--color-divider);
+  border-radius: 20px;
+  background: var(--color-input-bg);
+  color: var(--color-text-primary);
+  box-shadow: 0 10px 40px rgb(0 16 42 / 25%);
+  font-size: 14px;
 }
+
+.glass-debug header, .glass-debug footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.glass-debug [role="status"] {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.glass-debug label {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr) 4em;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.glass-debug input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--color-text-primary);
+}
+
+.glass-debug label span { text-align: right; }
+.glass-debug button {
+  background: var(--color-chip-bg);
+  color: var(--color-text-primary);
+  box-shadow: none;
+  border-radius: 12px;
+  font-size: 14px;
+  width: auto;
+}
+.glass-debug footer button { flex: 1; }
 
 @keyframes bottom-float-in {
   from {
