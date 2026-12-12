@@ -1,40 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { GlassCard } from "./liquid-glass/glass-card";
 import "./BottomBar.css";
 
-/**
- * Bottom controls showing check totals and actions.
- */
-import "./BottomBar.css";
-
-function BottomBar({ activeCheck, onComplete, onAmount }) {
-  const barRef = useRef(null);
-  const sentinelRef = useRef(null);
-  const [isStuck, setIsStuck] = useState(false);
-
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return undefined;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setIsStuck(entry.isIntersecting);
-      },
-      { root: null, threshold: 1 },
-    );
-
-    observer.observe(sentinel);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
+function BottomBar({ activeCheck, onComplete, onAmount, lite }) {
+  const Bar = lite ? "div" : GlassCard;
+  const glassProps = lite ? {} : { tint: 0.72, blur: 6 };
 
   return (
-    <>
-      <div className={`bottom${isStuck ? " bottom--stuck" : ""}`} ref={barRef}>
-        <button
-          className="done-button"
-          onClick={onComplete}
+    <Bar className="bottom" {...glassProps}>
+      <button
+        className="done-button"
+        onClick={onComplete}
         aria-label="Завершить чек"
       >
         ✓
@@ -53,10 +28,8 @@ function BottomBar({ activeCheck, onComplete, onAmount }) {
         >
           <path d="M8 21h2v-3h6v-2h-6v-2h4.5c2.757 0 5-2.243 5-5s-2.243-5-5-5H9a1 1 0 0 0-1 1v7H5v2h3v2H5v2h3v3zm2-15h4.5c1.654 0 3 1.346 3 3s-1.346 3-3 3H10V6z" />
         </svg>
-          </button>
-      </div>
-      <div className="bottom-sentinel" ref={sentinelRef} aria-hidden="true" />
-    </>
+      </button>
+    </Bar>
   );
 }
 

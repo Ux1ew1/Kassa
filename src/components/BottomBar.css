@@ -15,23 +15,6 @@
   --bottom-backdrop-blur: calc(var(--glass-blur) - 12px);
   --bottom-backdrop-saturate: var(--glass-saturate);
   --bottom-backdrop-contrast: var(--glass-contrast);
-  --bottom-noise-opacity: var(--glass-noise-opacity);
-  --bottom-noise-grad-1: radial-gradient(
-    120% 90% at 30% 12%,
-    var(--glass-highlight),
-    transparent 55%
-  );
-  --bottom-noise-grad-2: radial-gradient(
-    120% 90% at 75% 88%,
-    var(--glass-shadow-tint),
-    transparent 60%
-  );
-  --bottom-noise-grad-3: linear-gradient(
-    135deg,
-    var(--glass-linear-1),
-    var(--glass-linear-2)
-  );
-  --bottom-noise-layer: var(--glass-noise-url);
   --bottom-action-bg: var(--color-button-alt-bg);
   --bottom-action-text: var(--color-button-alt-text);
   --bottom-action-padding: 8px;
@@ -76,17 +59,26 @@
     background-color 0.25s ease;
 }
 
-.bottom::before {
-  content: "";
+.bottom[data-glass-host] {
+  --glass-tint: var(--color-panel-strong);
+  --bottom-bg: color-mix(in srgb, var(--glass-tint) var(--glass-card-tint), transparent);
+  --bottom-backdrop-blur: var(--glass-card-blur);
+  overflow: visible;
+  border: 1px solid rgb(255 255 255 / 28%);
+}
+
+/* GlassCard's shadow slot, scoped to this bar in place of Tailwind utilities. */
+.bottom[data-glass-host] > span[aria-hidden] {
   position: absolute;
   inset: 0;
-  pointer-events: none;
   border-radius: inherit;
-  background-image:
-    var(--bottom-noise-grad-1), var(--bottom-noise-grad-2),
-    var(--bottom-noise-grad-3), var(--bottom-noise-layer);
-  opacity: var(--bottom-noise-opacity);
-  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.bottom[data-glass-host] :is(.price, .amount) {
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 15 38 / 40%);
+  overflow-wrap: anywhere;
 }
 
 .done-button {
@@ -116,22 +108,6 @@
 
 .container--lite .bottom {
   --bottom-bg: var(--color-panel-strong);
-}
-
-.container--lite .bottom::before {
-  --bottom-noise-opacity: 0;
-}
-
-.bottom--stuck {
-  --bottom-margin-x: 0;
-  --bottom-radius: 0;
-}
-
-.bottom-sentinel {
-  height: 1px;
-  margin-top: 0px;
-  opacity: 0;
-  pointer-events: none;
 }
 
 @keyframes bottom-float-in {
