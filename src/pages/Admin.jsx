@@ -8,6 +8,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import '../components/AccountingPanel.css';
 import { searchMenu } from "../utils/search";
 import { useSearchPrediction } from '../hooks/useSearchPrediction';
+import { useBottomGlass } from "../hooks/useBottomGlass";
 import "./Admin.css";
 
 function Admin() {
@@ -49,6 +50,7 @@ function Admin() {
     setDestination("");
   }, [selectedMenuId]);
 
+  const [glass, setGlass] = useBottomGlass();
   const [searchPrediction] = useSearchPrediction();
   const filteredMenu = searchMenu(menu, searchQuery, { predictive: searchPrediction });
 
@@ -202,6 +204,15 @@ function Admin() {
             </label>
 
           </div>
+          <label className="admin-glass-toggle">
+            Эффект стекла нижней панели
+            <input
+              type="checkbox"
+              role="switch"
+              checked={glass.enabled}
+              onChange={(event) => setGlass({ ...glass, enabled: event.target.checked })}
+            />
+          </label>
           <details className="admin-menu-settings"><summary>Название и управление меню</summary>
             <label className="admin-field" htmlFor="menu-name">
               <span className="admin-field__label">Название меню</span>

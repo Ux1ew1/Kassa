@@ -1,29 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GlassCard } from "./liquid-glass/glass-card";
+import { defaults, sliders, useBottomGlass } from "../hooks/useBottomGlass";
 import "./BottomBar.css";
 
-const storageKey = "kassa.bottomGlass.v1";
-const defaults = { enabled: true, tint: 40, blur: 2, refraction: 0.4, light: 0.8 };
 const previous = { tint: 72, blur: 6, refraction: 1, light: 0 };
-const sliders = [
-  ["tint", "Тонировка", 100, 1, "%"],
-  ["blur", "Размытие", 12, 0.5, " px"],
-  ["refraction", "Преломление", 3, 0.1, "×"],
-  ["light", "Блики", 3, 0.1, "×"],
-];
 
-function readSettings() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (sliders.every(([key, , max]) =>
-      Number.isFinite(saved?.[key]) && saved[key] >= 0 && saved[key] <= max
-    )) return { ...saved, enabled: saved.enabled !== false };
-  } catch { /* Storage may be disabled. */ }
-  return defaults;
-}
-
-function GlassDebug({ trigger, lite, enabled, toggle, settings, update, close, original, setOriginal }) {
+function GlassDebug({ trigger, lite, enabled, settings, update, close, original, setOriginal }) {
   const [ready, setReady] = useState(false);
   const closeButton = useRef(null);
 
@@ -51,10 +34,7 @@ function GlassDebug({ trigger, lite, enabled, toggle, settings, update, close, o
         </div>
         <button ref={closeButton} onClick={close} aria-label="Закрыть отладку">✕</button>
       </header>
-      <label className="glass-debug-toggle">
-        Эффект стекла
-        <input type="checkbox" role="switch" checked={enabled && !lite} disabled={lite} onChange={toggle} />
-      </label>
+      {!enabled && <p>Включить стекло можно в админ-панели под выбором рабочего меню.</p>}
       {lite ? <p>В секретном меню выключите «Упрощённое стекло».</p> : enabled && <>
         {sliders.map(([key, label, max, step, unit]) => (
           <label key={key}>
@@ -78,22 +58,14 @@ function GlassDebug({ trigger, lite, enabled, toggle, settings, update, close, o
 function BottomBar({ activeCheck, onComplete, onAmount, lite, completing = false }) {
   const [open, setOpen] = useState(false);
   const [original, setOriginal] = useState(false);
-  const [settings, setSettings] = useState(readSettings);
+  const [settings, update] = useBottomGlass();
   const trigger = useRef(null);
-  const update = (next) => {
-    setSettings(next);
-    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Session only. */ }
-  };
   const close = () => {
     setOriginal(false);
     setOpen(false);
     trigger.current.focus({ preventScroll: true });
   };
   const glassOn = settings.enabled && !lite;
-  const toggle = () => {
-    setOriginal(false);
-    update({ ...settings, enabled: !settings.enabled });
-  };
   const Bar = !glassOn ? "div" : GlassCard;
   const glassProps = !glassOn ? {} : original ? { tint: 0.72, blur: 6 } : {
     tint: settings.tint / 100,
@@ -158,7 +130,7 @@ function BottomBar({ activeCheck, onComplete, onAmount, lite, completing = false
         </button>
       </Bar>
       <div className="bottom-sentinel" ref={sentinelRef} aria-hidden="true" />
-      {open && <GlassDebug enabled={settings.enabled} toggle={toggle} trigger={trigger} lite={lite} close={close} update={update}
+      {open && <GlassDebug enabled={settings.enabled} trigger={trigger} lite={lite} close={close} update={update}
         original={original} setOriginal={setOriginal} settings={original ? previous : settings} />}
     </>
   );
