@@ -4,7 +4,7 @@ import { GlassCard } from "./liquid-glass/glass-card";
 import "./BottomBar.css";
 
 const storageKey = "kassa.bottomGlass.v1";
-const defaults = { tint: 48, blur: 2, refraction: 1.4, light: 1 };
+const defaults = { tint: 40, blur: 2, refraction: 0.4, light: 0.8 };
 const previous = { tint: 72, blur: 6, refraction: 1, light: 0 };
 const sliders = [
   ["tint", "Тонировка", 100, 1, "%"],
